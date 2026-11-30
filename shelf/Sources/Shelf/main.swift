@@ -1,5 +1,4 @@
 import Cocoa
-import UniformTypeIdentifiers
 
 // MARK: - Pasteboard writer (supports both modern file-url and legacy filenames type)
 
@@ -142,7 +141,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let view = FileItemView(url: url)
         items.append(view)
         relayout()
-        if !window.isVisible { window.orderFront(nil) }
+        window.orderFront(nil)
     }
 
     func removeItem(url: URL) {
@@ -175,6 +174,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         var frame = window.frame
         let oldH = frame.height
+        frame.size.width = 200
         frame.size.height = totalH
         frame.origin.y += oldH - totalH
         window.setFrame(frame, display: true, animate: false)
