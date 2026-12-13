@@ -2,6 +2,7 @@ mod app;
 mod column;
 mod entry;
 mod grouped;
+mod icons_data;
 mod rename;
 mod ui;
 

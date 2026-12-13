@@ -4,22 +4,14 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use devicons::FileIcon;
 use ratatui::style::Color;
+
+use crate::icons_data;
 
 const FOLDER_ICON: char = '\u{F07B}';
 const FOLDER_COLOR: Color = Color::Rgb(97, 175, 239);
-
-fn parse_hex(hex: &str) -> Color {
-    let h = hex.trim_start_matches('#');
-    if h.len() != 6 {
-        return Color::Rgb(180, 180, 180);
-    }
-    let r = u8::from_str_radix(&h[0..2], 16).unwrap_or(180);
-    let g = u8::from_str_radix(&h[2..4], 16).unwrap_or(180);
-    let b = u8::from_str_radix(&h[4..6], 16).unwrap_or(180);
-    Color::Rgb(r, g, b)
-}
+const DEFAULT_FILE_ICON: char = '\u{F15B}';
+const DEFAULT_FILE_COLOR: Color = Color::Rgb(0x6D, 0x80, 0x86);
 
 static HIDDEN_PATHS: OnceLock<HashSet<PathBuf>> = OnceLock::new();
 
@@ -36,8 +28,22 @@ pub struct Entry {
 }
 
 pub fn icon_for_name(name: &str) -> (char, Color) {
-    let fi = FileIcon::from(name);
-    (fi.icon, parse_hex(fi.color))
+    if let Some(hit) = icons_data::by_filename(&name.to_lowercase()) {
+        return hit;
+    }
+    let ext = std::path::Path::new(name)
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    if !ext.is_empty() {
+        if let Some(hit) = icons_data::by_extension(ext) {
+            return hit;
+        }
+        if let Some(hit) = icons_data::by_extension(&ext.to_lowercase()) {
+            return hit;
+        }
+    }
+    (DEFAULT_FILE_ICON, DEFAULT_FILE_COLOR)
 }
 
 pub fn icon_for_entry(entry: &Entry) -> (char, Color) {
