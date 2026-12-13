@@ -59,13 +59,15 @@ fn dir_size(path: &Path) -> u64 {
         return path.metadata().map(|m| m.len()).unwrap_or(0);
     }
     let Ok(rd) = std::fs::read_dir(path) else { return 0; };
-    rd.flatten().map(|e| dir_size(&e.path())).sum()
+    let entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
+    entries.iter().map(|p| dir_size(p)).sum()
 }
 
 fn count_files(path: &Path) -> usize {
     if path.is_file() { return 1; }
     let Ok(rd) = std::fs::read_dir(path) else { return 0; };
-    rd.flatten().map(|e| count_files(&e.path())).sum()
+    let entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
+    entries.iter().map(|p| count_files(p)).sum()
 }
 
 fn pill_centers(section_label: &str, formats: &[DynYtFormat]) -> Vec<usize> {
@@ -653,7 +655,7 @@ fn main() -> io::Result<()> {
                             }
                         } else {
                             let ext = out.extension().and_then(|s| s.to_str()).unwrap_or("pdf");
-                            let tool = if ext == "pdf" { "soffice" } else { "ffmpeg/magick" };
+                            let tool = if ext == "pdf" { "LibreOffice" } else { "ffmpeg/magick" };
                             app.status_flash = Some((
                                 format!("Error: conversion failed (is {} installed?)", tool),
                                 std::time::Instant::now(),
@@ -1243,7 +1245,10 @@ fn main() -> io::Result<()> {
                                     |"xls"|"xlsx"|"ods"|"csv"|"ppt"|"pptx"|"odp");
                                 let is_image = matches!(ext.as_str(),
                                     "jpg"|"jpeg"|"png"|"webp"|"tiff"|"tif"|"heic"|"heif"|"bmp"|"avif"|"gif");
-                                let required_tool = if is_doc { "soffice" }
+                                let soffice_path = if std::path::Path::new("/Applications/LibreOffice.app/Contents/MacOS/soffice").exists() {
+                                    "/Applications/LibreOffice.app/Contents/MacOS/soffice"
+                                } else { "soffice" };
+                                let required_tool = if is_doc { soffice_path }
                                     else if is_image { "magick" }
                                     else { "ffmpeg" };
                                 let tool_ok = std::process::Command::new(required_tool)
@@ -1274,7 +1279,10 @@ fn main() -> io::Result<()> {
                                     if is_doc {
                                         // LibreOffice outputs stem.pdf into the dir; rename if needed
                                         let out_dir = output.parent().unwrap_or(Path::new("."));
-                                        std::process::Command::new("soffice")
+                                        let soffice_bin = if std::path::Path::new("/Applications/LibreOffice.app/Contents/MacOS/soffice").exists() {
+                                            "/Applications/LibreOffice.app/Contents/MacOS/soffice"
+                                        } else { "soffice" };
+                                        std::process::Command::new(soffice_bin)
                                             .args(["--headless", "--convert-to", "pdf", "--outdir"])
                                             .arg(out_dir)
                                             .arg(&source)
@@ -1841,7 +1849,7 @@ fn main() -> io::Result<()> {
                             std::thread::spawn(move || {
                                 use std::io::Write;
                                 let out = std::process::Command::new("node")
-                                    .arg("/Users/shashvathsrivatsa/Code/typescript/google-drive-port/dist/main.js")
+                                    .arg("/Users/shashvaths/Code/rust/finder_cli/google-drive-port/dist/main.js")
                                     .arg(&path)
                                     .output();
                                 if let Ok(o) = out {
