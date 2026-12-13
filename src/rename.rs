@@ -243,7 +243,7 @@ impl RenameState {
 
     // ── rendering ─────────────────────────────────────────────────────────────
 
-    pub fn name_spans(&self, icon: &'static str, icon_color: Color) -> Vec<Span<'static>> {
+    pub fn name_spans(&self, icon: char, icon_color: Color) -> Vec<Span<'static>> {
         let chars: Vec<char> = self.text.chars().collect();
         let icon_span = Span::styled(format!("{} ", icon), Style::default().fg(icon_color));
 

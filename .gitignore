@@ -1,6 +1,5 @@
 /target
 **/.DS_Store
-build*
 
 # swift
 shelf/.build
