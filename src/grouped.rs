@@ -7,7 +7,7 @@ use ratatui::{
     widgets::{ListItem, ListState},
 };
 
-use crate::entry::{Entry, group_label, icon_for_entry, icon_for_name};
+use crate::entry::{Entry, IGNORED_NAME_COLOR, dim, group_label, icon_for_entry, icon_for_name};
 use crate::rename::RenameState;
 
 pub fn jump_label(row: usize, width: usize) -> String {
@@ -157,8 +157,13 @@ impl GroupedEntries {
                     } else {
                         e.name.clone()
                     };
+                    let icon_color = if e.is_ignored { dim(icon_color) } else { icon_color };
                     spans.push(Span::styled(format!("{} ", icon), Style::default().fg(icon_color)));
-                    spans.push(Span::raw(entry_label));
+                    if e.is_ignored {
+                        spans.push(Span::styled(entry_label, Style::default().fg(IGNORED_NAME_COLOR)));
+                    } else {
+                        spans.push(Span::raw(entry_label));
+                    }
                     if favorites.contains(&e.path) {
                         spans.push(Span::styled("★", Style::default().fg(Color::Rgb(255, 200, 50))));
                     }

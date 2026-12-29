@@ -25,7 +25,21 @@ pub struct Entry {
     pub path: PathBuf,
     pub is_dir: bool,
     pub is_executable: bool,
+    pub is_ignored: bool,
 }
+
+pub fn dim(color: Color) -> Color {
+    match color {
+        Color::Rgb(r, g, b) => Color::Rgb(
+            (r as u16 * 42 / 100) as u8,
+            (g as u16 * 42 / 100) as u8,
+            (b as u16 * 42 / 100) as u8,
+        ),
+        other => other,
+    }
+}
+
+pub const IGNORED_NAME_COLOR: Color = Color::Rgb(88, 92, 99);
 
 pub fn icon_for_name(name: &str) -> (char, Color) {
     if let Some(hit) = icons_data::by_filename(&name.to_lowercase()) {
@@ -109,7 +123,7 @@ pub fn read_dir_entries(path: &Path) -> Vec<Entry> {
                 && p.metadata()
                     .map(|m| m.file_type().is_file() && m.permissions().mode() & 0o111 != 0)
                     .unwrap_or(false);
-            Some(Entry { name, path: p, is_dir, is_executable })
+            Some(Entry { name, path: p, is_dir, is_executable, is_ignored: false })
         })
         .collect();
     entries.sort_by(|a, b| {
@@ -117,5 +131,53 @@ pub fn read_dir_entries(path: &Path) -> Vec<Entry> {
             .cmp(&a.is_dir)
             .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
+    mark_ignored(path, &mut entries);
     entries
+}
+
+fn mark_ignored(dir: &Path, entries: &mut [Entry]) {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    if entries.is_empty() {
+        return;
+    }
+
+    let mut child = match Command::new("git")
+        .args(["-C"])
+        .arg(dir)
+        .args(["check-ignore", "--stdin", "-z"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(_) => return,
+    };
+
+    if let Some(mut stdin) = child.stdin.take() {
+        let mut buf = Vec::new();
+        for e in entries.iter() {
+            buf.extend_from_slice(e.path.as_os_str().as_encoded_bytes());
+            buf.push(0);
+        }
+        let _ = stdin.write_all(&buf);
+    }
+
+    let Ok(out) = child.wait_with_output() else { return };
+
+    let ignored: HashSet<&[u8]> = out
+        .stdout
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .collect();
+    if ignored.is_empty() {
+        return;
+    }
+    for e in entries.iter_mut() {
+        if ignored.contains(e.path.as_os_str().as_encoded_bytes()) {
+            e.is_ignored = true;
+        }
+    }
 }
